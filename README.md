@@ -4,6 +4,14 @@ Desktop node-canvas studio for Roblox monsters and props: from prompt or image i
 
 Built with **Tauri 2 + React + xyflow + Three.js** on the frontend, a thin **FastAPI** localhost sidecar (`engine/`), and the kept Python 3D/rigging/Blender pipeline (`pipeline/` + `engine/meshtools/`). See [docs/forge-v2-spec.md](docs/forge-v2-spec.md) for the full specification.
 
+## Screenshots
+
+### Node Canvas (Monster Fast)
+![Forge v2 Node Canvas](docs/screenshots/forge_canvas.png)
+
+### Home & Templates Picker
+![Forge v2 Home & Templates Picker](docs/screenshots/forge_home.png)
+
 ## Prerequisites
 
 - macOS (Apple Silicon)
