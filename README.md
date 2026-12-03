@@ -1,29 +1,66 @@
-# Roblox Forge — Native macOS Desktop App & Antigravity MCP Studio
+# Forge v2
 
-A self-contained, Blender-inspired 3D asset studio for Roblox pipelines with **embedded AGY** (using your authenticated Antigravity Pro CLI — no API key needed) and full live programmatic control over **every button, camera, shading mode, joint gizmo, animation clip, and pipeline stage**.
+Desktop node-canvas studio for Roblox monsters and props: from prompt or image in to rigged FBX / RBXMX out for Roblox Studio.
 
-## What's Inside
+Built with **Tauri 2 + React + xyflow + Three.js** on the frontend, a thin **FastAPI** localhost sidecar (`engine/`), and the kept Python 3D/rigging/Blender pipeline (`pipeline/` + `engine/meshtools/`). See [docs/forge-v2-spec.md](docs/forge-v2-spec.md) for the full specification.
 
-- **`pipeline/`** — All migrated headless Roblox pipeline tools (`gen3d/`, `art/`, `anim/`, `blender/`, `clouds.py`, `terrain.luau`), decoupled from any single game via `ROBLOX_PROJECT_ROOT`.
-- **`server/`** — Dual-mode Python backend:
-  - `desktop_app.py`: Local HTTP + WebSocket Action Bus (`127.0.0.1:47821`) powering `Roblox Forge.app`.
-  - `agy_bridge.py`: Embedded streaming `~/.local/bin/agy` session (`--output-format stream-json --mode auto`).
-  - `main.py`: Antigravity MCP server (`roblox-forge_forge`) that drives the live Desktop App's buttons (`forge_ui_action`, `forge_capture_viewport`) AND works as an Antigravity side-pane MCP App.
-- **`web/`** — Vite + React + Three.js 3D viewport (1-stud grid, 5.5-stud R15 scale ref, PBR/Clay/Wire/Backface Normals, interactive 3D R15 joint editor with L↔R symmetry, skeletal `AnimationMixer` timeline player, 2D/3D/Paint/Fit/Rig/Anim/RBX tabs, Spellcast3D-style stage batch queue, and embedded AGY Copilot drawer).
-- **`macos/`** — Native Swift 6 AppKit/WKWebView desktop app (`build/Roblox Forge.app`) + Hardened Runtime signing & notarization script.
+## Prerequisites
 
-## Launch the Desktop App
+- macOS (Apple Silicon)
+- [`uv`](https://docs.astral.sh/uv/) (Python 3.11+ managed automatically)
+- Node.js 20+ & npm
+- Rust (`cargo` / `rustc`) for Tauri 2
+- Optional for Phase 2/3 real pipeline runs: Blender (`/Applications/Blender.app/Contents/MacOS/Blender` or `BLENDER`), Hunyuan3D-Swift (`HY3D_HOME`), `mflux` (`MFLUX`), and Colab CLI (`COLAB_BIN`).
 
-```bash
-open "build/Roblox Forge.app"
-```
-
-## Rebuild or Notarize
+## Setup
 
 ```bash
-# Rebuild Web UI + macOS Roblox Forge.app
-bash macos/build_app.sh
+# 1. Sync Python engine + kept pipeline environment
+uv sync
 
-# Sign with Developer ID + Apple Notarize + Staple (auto-detects cert & notarytool profile)
-bash macos/notarize.sh
+# 2. Verify all engine, meshtools, and pipeline imports
+.venv/bin/python scripts/check_imports.py
+
+# 3. Run engine tests
+.venv/bin/pytest -v
+
+# 4. Install frontend dependencies
+cd app && npm install
 ```
+
+## Run in Development
+
+Start the engine sidecar and Vite frontend, or launch directly through Tauri (which spawns the Python sidecar automatically):
+
+```bash
+# Option A: Tauri desktop app (spawns engine sidecar automatically on 127.0.0.1)
+cd app && npm run tauri dev
+
+# Option B: Engine + frontend separately
+uv run python -m engine.main --port 47822
+cd app && npm run dev
+```
+
+## Build macOS `.app`
+
+```bash
+cd app && npm run tauri build
+```
+
+The native bundle is output to `app/src-tauri/target/release/bundle/macos/Forge.app`.
+
+## Projects and Logs
+
+Projects are stored locally under `projects/<project-name>/` (gitignored):
+
+- `canvas.json` — autosaved graph, node properties, history selection, comments, groups, and library
+- `assets.json` & `assets/<asset_id>/` — immutable generated/imported assets and thumbnails
+- `exports/` — `Export Model` outputs (GLB / FBX / OBJ)
+- `assets-import/` — `Export Roblox` staged outputs (FBX + RBXMX)
+- `logs/<job_id>.log` — per-job execution logs (never deleted automatically)
+- `library/<handle>/` — `@handle` style/character reference images
+
+## Current Status
+
+- **Phase 1 (Complete):** Tauri 2 desktop app + FastAPI sidecar (`127.0.0.1`), full 22-node catalogue with placeholder asset generators (real PNG, 4-view sets, textured GLB meshes), typed port wiring with silent mismatch & cycle refusal, all 4 add-node methods, undo/redo (50 steps), 800 ms autosave, all 5 templates, Gallery Locate, Library `@handle`, fullscreen Three.js viewer (modes 1–4 + 30°/s turntable), and side-by-side Compare view.
+- **Next:** Phase 2 (wire Mac pipeline handlers in `engine/nodes.py`), Phase 3 (Colab L4 dispatch + SkinTokens Rig + Animate + Export Roblox), Phase 4 (notarized standalone packaging).
