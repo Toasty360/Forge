@@ -1,0 +1,30 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+
+# Node / Web
+web/node_modules/
+web/dist/
+
+# Build & local binaries
+build/
+.build/
+pipeline/gen3d/.bin/
+*.zip
+*.app/
+
+# Secrets & environment
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.mobileprovision
+
+# Logs & OS
+*.log
+.DS_Store

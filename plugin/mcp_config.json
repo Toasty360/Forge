@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "forge": {
+      "command": "bash",
+      "args": ["${PLUGIN_ROOT}/bin/roblox-forge-server", "--data-dir=${PLUGIN_DATA}"]
+    }
+  }
+}
