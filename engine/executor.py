@@ -11,7 +11,7 @@ from typing import Any
 from fastapi import WebSocket
 
 from .colab import ColabManager
-from .nodes import HANDLERS, NodeSpec, get_spec, resolve_executor, resource_class, validate_run_item
+from .nodes import NodeSpec, get_handler, get_spec, resolve_executor, resource_class, validate_run_item
 from .schemas import (
 	AssetRecord,
 	BatchEdge,
@@ -443,7 +443,7 @@ class Executor:
 			})
 
 			try:
-				handler = HANDLERS.get(spec.type)
+				handler = get_handler(spec.type)
 				if handler is None:
 					raise RuntimeError(f"No handler registered for {spec.type}")
 				draft = await handler(ctx)

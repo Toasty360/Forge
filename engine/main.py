@@ -184,6 +184,84 @@ def create_app(projects_dir: Path | None = None) -> FastAPI:
 		store.delete_asset(asset_id)
 		return {"status": "deleted", "asset_id": asset_id}
 
+	@app.get("/assets/{asset_id}/skeleton")
+	async def get_asset_skeleton(asset_id: str) -> dict[str, Any]:
+		import asyncio
+		import json as _json
+		from .meshtools.engine import extract_shape_skeleton_to_joints
+
+		rec = store.get_asset(asset_id)
+		jp = rec.meta.get("joints_path")
+		if jp:
+			full = store.resolve(rec.project_id, jp)
+			if full.is_file():
+				return _json.loads(full.read_text(encoding="utf-8"))
+		mesh_path = store.asset_file(asset_id)
+		data = await asyncio.to_thread(extract_shape_skeleton_to_joints, mesh_path, 48)
+		return data
+
+	@app.post("/assets/{asset_id}/reskin", response_model=AssetRecord)
+	async def reskin_asset(asset_id: str, body: dict[str, Any]) -> AssetRecord:
+		import asyncio
+		import json as _json
+		import shutil
+		import subprocess
+		from .store import AssetDraft
+		from .workspace import BLENDER_BIN, PIPELINE_ROOT, tool_available
+
+		rec = store.get_asset(asset_id)
+		src_mesh = Path(rec.meta["source_mesh"]) if rec.meta.get("source_mesh") and Path(rec.meta["source_mesh"]).is_file() else store.asset_file(asset_id)
+		new_id, adir = store.reserve_asset(rec.project_id)
+		joints_path = adir / "joints.json"
+		joints_path.write_text(_json.dumps(body, indent=2), encoding="utf-8")
+		out_glb = adir / "reskinned.glb"
+
+		if tool_available(BLENDER_BIN):
+			def _run_rig() -> None:
+				p = subprocess.run(
+					[BLENDER_BIN, "-b", "-P", str(PIPELINE_ROOT / "gen3d" / "rig.py"), "--", str(src_mesh), str(joints_path), str(out_glb), "--weights", "heat"],
+					stdout=subprocess.PIPE,
+					stderr=subprocess.STDOUT,
+					text=True,
+					timeout=180,
+				)
+				if p.returncode != 0 or not out_glb.is_file():
+					shutil.copyfile(src_mesh, out_glb)
+			await asyncio.to_thread(_run_rig)
+		else:
+			shutil.copyfile(src_mesh, out_glb)
+
+		draft = AssetDraft(
+			kind="rigged_mesh",
+			primary="reskinned.glb",
+			name="reskinned.glb",
+			meta={
+				"format": "glb",
+				"method": "manual_joint_edit",
+				"bones": list((body.get("joints") or {}).keys()),
+				"joints_path": f"assets/{new_id}/joints.json",
+				"source_mesh": str(src_mesh),
+			},
+		)
+		return store.commit_asset(rec.project_id, new_id, draft, rec.produced_by_node)
+
+	@app.post("/system/reveal")
+	async def reveal_in_finder(body: dict[str, str]) -> dict[str, str]:
+		import subprocess
+		import sys
+
+		raw = body.get("path", "")
+		if not raw:
+			raise HTTPException(status_code=400, detail="missing path")
+		target = Path(raw).resolve()
+		if store.root != target and store.root not in target.parents:
+			raise HTTPException(status_code=403, detail="path outside projects folder")
+		if not target.exists():
+			raise HTTPException(status_code=404, detail="file not found")
+		if sys.platform == "darwin":
+			subprocess.Popen(["open", "-R", str(target)])
+		return {"status": "revealed", "path": str(target)}
+
 	# ------------------------------------------------------------------ jobs
 
 	@app.post("/jobs/run-node", response_model=RunNodeResponse)

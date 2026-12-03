@@ -112,6 +112,7 @@ export interface ForgeContextValue {
   upsertLibraryEntry: (entry: LibraryEntry) => void;
   deleteLibraryEntry: (handle: string) => void;
   importLibraryRef: (handle: string, file: File) => Promise<AssetRecord | null>;
+  appendNodeAsset: (nodeId: string, rec: AssetRecord) => void;
 
   // Execution
   runNode: (nodeId: string) => Promise<void>;
@@ -136,6 +137,10 @@ export interface ForgeContextValue {
   setLogJobId: (id: string | null) => void;
   commentNodeId: string | null;
   setCommentNodeId: (id: string | null) => void;
+  jointEditor: { nodeId: string; assetId: string } | null;
+  setJointEditor: (v: { nodeId: string; assetId: string } | null) => void;
+  markEditorNodeId: string | null;
+  setMarkEditorNodeId: (id: string | null) => void;
   locateRequest: { nodeId: string; nonce: number } | null;
   locateNode: (nodeId: string) => void;
   toast: string | null;
@@ -213,6 +218,8 @@ export const ForgeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [logJobId, setLogJobId] = useState<string | null>(null);
   const [commentNodeId, setCommentNodeId] = useState<string | null>(null);
+  const [jointEditor, setJointEditor] = useState<{ nodeId: string; assetId: string } | null>(null);
+  const [markEditorNodeId, setMarkEditorNodeId] = useState<string | null>(null);
   const [locateRequest, setLocateRequest] = useState<{ nodeId: string; nonce: number } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -1075,6 +1082,25 @@ export const ForgeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return rec;
   }, []);
 
+  const appendNodeAsset = useCallback(
+    (nodeId: string, rec: AssetRecord) => {
+      setAssets((prev) => ({ ...prev, [rec.asset_id]: rec }));
+      ensureThumbnails([rec]);
+      commitCanvas(
+        (prev) => {
+          const nextNodes = prev.nodes.map((n) => {
+            if (n.id !== nodeId) return n;
+            const hist = [...n.history, rec.asset_id];
+            return { ...n, state: 'done' as const, history: hist, selected_history: hist.length - 1 };
+          });
+          return { ...prev, nodes: markDownstreamStale(nextNodes, prev.edges, [nodeId]) };
+        },
+        { undoable: false, autosave: true },
+      );
+    },
+    [commitCanvas, ensureThumbnails],
+  );
+
   // ---------------------------------------------------------------- execution
 
   const buildRunItem = useCallback((doc: CanvasDoc, node: CanvasNodeData): RunItemPayload => {
@@ -1254,6 +1280,7 @@ export const ForgeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     upsertLibraryEntry,
     deleteLibraryEntry,
     importLibraryRef,
+    appendNodeAsset,
     runNode,
     runBatch,
     cancelJob,
@@ -1272,6 +1299,10 @@ export const ForgeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setLogJobId,
     commentNodeId,
     setCommentNodeId,
+    jointEditor,
+    setJointEditor,
+    markEditorNodeId,
+    setMarkEditorNodeId,
     locateRequest,
     locateNode,
     toast,

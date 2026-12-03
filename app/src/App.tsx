@@ -11,9 +11,25 @@ import { TopBar } from './panels/TopBar';
 import { ForgeProvider, useForge } from './store/useForgeStore';
 import { CompareView } from './viewer/CompareView';
 import { FullscreenViewer } from './viewer/FullscreenViewer';
+import { JointEditorOverlay } from './viewer/JointEditorOverlay';
+import { MarkEditorOverlay, type MarkBox } from './viewer/MarkEditorOverlay';
+import { getSelectedAssetId } from './canvas/edges';
 
 const ForgeShell: React.FC = () => {
-  const { ready, engineOnline, toast } = useForge();
+  const {
+    ready,
+    engineOnline,
+    toast,
+    canvas,
+    assets,
+    jointEditor,
+    setJointEditor,
+    markEditorNodeId,
+    setMarkEditorNodeId,
+    appendNodeAsset,
+    updateNodeProperty,
+    showToast,
+  } = useForge();
   const [leftWidth, setLeftWidth] = useState(240);
   const [rightWidth, setRightWidth] = useState(300);
   const [leftTab, setLeftTab] = useState<'gallery' | 'library' | 'templates'>('gallery');
@@ -99,6 +115,36 @@ const ForgeShell: React.FC = () => {
       <CompareView />
       <JobLogModal />
       <CommentModal />
+
+      {jointEditor && assets[jointEditor.assetId] && (
+        <JointEditorOverlay
+          asset={assets[jointEditor.assetId]}
+          onReskinned={(rec) => {
+            appendNodeAsset(jointEditor.nodeId, rec);
+            showToast('Re-skinned mesh saved to node history');
+          }}
+          onClose={() => setJointEditor(null)}
+        />
+      )}
+
+      {markEditorNodeId && canvas && (() => {
+        const node = canvas.nodes.find((n) => n.id === markEditorNodeId);
+        const edge = canvas.edges.find((e) => e.target === markEditorNodeId && e.target_port === 'image');
+        const srcNode = edge ? canvas.nodes.find((n) => n.id === edge.source) : undefined;
+        const imgAssetId = getSelectedAssetId(srcNode);
+        if (!node || !imgAssetId) return null;
+        return (
+          <MarkEditorOverlay
+            imageAssetId={imgAssetId}
+            initialMarks={Array.isArray(node.properties.marks) ? (node.properties.marks as MarkBox[]) : []}
+            onSave={(marks) => {
+              updateNodeProperty(node.id, 'marks', marks);
+              updateNodeProperty(node.id, 'parts', marks.map((m) => m.name));
+            }}
+            onClose={() => setMarkEditorNodeId(null)}
+          />
+        );
+      })()}
 
       {toast && (
         <div

@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
-import { AlertTriangle, ChevronLeft, ChevronRight, Columns2, Play, Square } from 'lucide-react';
-import { assetThumbUrl } from '../api';
+import { AlertTriangle, ChevronLeft, ChevronRight, Columns2, FolderOpen, Play, Square } from 'lucide-react';
+import { api, assetThumbUrl } from '../api';
 import { evaluateCondition, getInputAssetKinds, getMissingInputs, getSelectedAssetId } from '../canvas/edges';
 import { useForge } from '../store/useForgeStore';
 import type { PropSpec } from '../types';
@@ -25,6 +25,9 @@ export const PropertiesPanel: React.FC<Props> = ({ width }) => {
     updateProjectExecutor,
     setViewer,
     setCompare,
+    setJointEditor,
+    setMarkEditorNodeId,
+    showToast,
   } = useForge();
 
   const node = useMemo(() => {
@@ -294,7 +297,21 @@ export const PropertiesPanel: React.FC<Props> = ({ width }) => {
         )}
 
         {p.kind === 'button' && (
-          <button disabled={!enabled} style={{ width: '100%' }}>
+          <button
+            disabled={!enabled}
+            style={{ width: '100%' }}
+            onClick={() => {
+              if (p.key === 'joint_editor') {
+                if (selectedAssetId) {
+                  setJointEditor({ nodeId: node.id, assetId: selectedAssetId });
+                } else {
+                  showToast('Run Rig first to open the manual joint editor');
+                }
+              } else if (p.key === 'mark_editor') {
+                setMarkEditorNodeId(node.id);
+              }
+            }}
+          >
             {p.label}
           </button>
         )}
@@ -442,6 +459,14 @@ export const PropertiesPanel: React.FC<Props> = ({ width }) => {
           <div className="mono" style={{ fontSize: 11, color: 'var(--text-secondary)', wordBreak: 'break-all' }}>
             {selectedAsset.path}
           </div>
+          {typeof selectedAsset.meta?.export_path === 'string' && (
+            <button
+              onClick={() => void api.revealInFinder(String(selectedAsset.meta.export_path))}
+              style={{ width: '100%', fontSize: 12 }}
+            >
+              <FolderOpen size={13} /> Reveal in Finder
+            </button>
+          )}
         </div>
       )}
     </aside>

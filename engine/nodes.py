@@ -257,8 +257,9 @@ CATALOGUE: list[NodeSpec] = [
 				[Option("minimal", "Minimal"), Option("standard", "Standard"), Option("detailed", "Detailed")],
 				enabled_when={"props": {"mode": "auto"}}),
 			PropSpec("parts", "Parts", "list", [], help="Named part list. Rename or remove parts before extraction."),
-			PropSpec("mark_editor", "Open mark editor", "button", None, disabled=True,
-				disabled_note="Box / point marking with include and exclude strokes arrives with the real segmentation stage (Phase 2)."),
+			PropSpec("mark_editor", "Open mark editor", "button", None,
+				enabled_when={"props": {"mode": "mark"}},
+				disabled_note="Switch mode to 'Mark yourself' to draw part boxes on the input image."),
 		],
 	),
 	NodeSpec(
@@ -390,8 +391,8 @@ CATALOGUE: list[NodeSpec] = [
 			PropSpec("inspect_skeleton", "Inspect skeleton before skinning", "bool", True,
 				enabled_when={"props": {"method": "unirig"}},
 				disabled_note="Not applicable to this method."),
-			PropSpec("joint_editor", "Open joint editor", "button", None, disabled=True,
-				disabled_note="Skeleton edit mode in the fullscreen viewer arrives with real rigging (Phase 3)."),
+			PropSpec("joint_editor", "Open joint editor", "button", None,
+				help="Opens the fullscreen viewer in skeleton edit mode to move, add, or delete joints and re-skin."),
 		],
 	),
 	NodeSpec(
@@ -550,9 +551,21 @@ Handler = Callable[["JobContext"], Awaitable["AssetDraft"]]
 
 
 def _build_handlers() -> dict[str, Handler]:
+	import os
+	if os.environ.get("FORGE_STUB_MODE") == "1":
+		from .placeholders import placeholder_handler
+		return {s.type: placeholder_handler for s in CATALOGUE if s.runnable}
+	from .handlers import REAL_HANDLERS
 	from .placeholders import placeholder_handler
+	return {s.type: REAL_HANDLERS.get(s.type, placeholder_handler) for s in CATALOGUE if s.runnable}
 
-	return {s.type: placeholder_handler for s in CATALOGUE if s.runnable}
+
+def get_handler(node_type: str) -> Handler | None:
+	import os
+	if os.environ.get("FORGE_STUB_MODE") == "1":
+		from .placeholders import placeholder_handler
+		return placeholder_handler if node_type in REGISTRY and REGISTRY[node_type].runnable else None
+	return HANDLERS.get(node_type)
 
 
 HANDLERS: dict[str, Handler] = _build_handlers()

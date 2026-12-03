@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --port 1420 --strictPort",
-    "build": "tsc -b && vite build",
-    "preview": "vite preview --port 1420",
+    "dev": "vite --port 1420 --strictPort --configLoader runner",
+    "build": "tsc -b && vite build --configLoader runner",
+    "preview": "vite preview --port 1420 --configLoader runner",
     "tauri": "tauri"
   },
   "dependencies": {

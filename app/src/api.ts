@@ -138,6 +138,20 @@ export const api = {
   },
   deleteAsset: (assetId: string) =>
     request<{ status: string; asset_id: string }>(`/assets/${encodeURIComponent(assetId)}`, { method: 'DELETE' }),
+  getAssetSkeleton: (assetId: string) =>
+    request<{ joints: Record<string, { parent: string | null; pivot: [number, number, number] }> }>(
+      `/assets/${encodeURIComponent(assetId)}/skeleton`,
+    ),
+  reskinAsset: (assetId: string, body: { joints: Record<string, { parent: string | null; pivot: [number, number, number] }> }) =>
+    request<AssetRecord>(`/assets/${encodeURIComponent(assetId)}/reskin`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  revealInFinder: (path: string) =>
+    request<{ status: string; path: string }>('/system/reveal', {
+      method: 'POST',
+      body: JSON.stringify({ path }),
+    }),
 
   runNode: (item: RunItemPayload) =>
     request<{ job_id: string }>('/jobs/run-node', {
